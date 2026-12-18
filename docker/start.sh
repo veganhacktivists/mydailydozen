@@ -7,7 +7,7 @@ php artisan storage:link
 
 # The storage volume holds files written by root (these steps), which
 # php-fpm's www-data workers must be able to rewrite
-chmod -R ugo+rw /app/storage
+chown -R www-data:www-data /app/storage
 
 php-fpm --daemonize
 
