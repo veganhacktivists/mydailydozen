@@ -42,6 +42,19 @@ class SeoTest extends TestCase
         $this->assertSame(1, substr_count($html, '<h1'));
     }
 
+    public function test_the_homepage_has_valid_structured_data(): void
+    {
+        $html = $this->get('/')->getContent();
+
+        $this->assertSame(1, preg_match('#<script type="application/ld\+json">(.*?)</script>#s', $html, $matches));
+        $this->assertSame([
+            '@context' => 'https://schema.org',
+            '@type' => 'WebSite',
+            'name' => config('app.name'),
+            'url' => url('/'),
+        ], json_decode($matches[1], true, flags: JSON_THROW_ON_ERROR));
+    }
+
     public function test_pages_reached_by_a_link_or_code_are_kept_out_of_search(): void
     {
         $this->get('/reset-password/token?email=a@example.com')->assertSee('<meta name="robots" content="noindex" />', false);

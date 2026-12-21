@@ -32,7 +32,8 @@
         <meta property="og:locale" content="en_US" />
         <meta name="twitter:card" content="summary_large_image" />
         @if(request()->is('/'))
-        <script type="application/ld+json">{!! json_encode(['@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => config('app.name'), 'url' => url('/')], JSON_UNESCAPED_SLASHES) !!}</script>
+        {{-- "@@" keeps Blade from compiling "@context" as its Context directive. --}}
+        <script type="application/ld+json">{!! json_encode(['@@context' => 'https://schema.org', '@type' => 'WebSite', 'name' => config('app.name'), 'url' => url('/')], JSON_UNESCAPED_SLASHES) !!}</script>
         @endif
 
         <!-- Favicon -->
