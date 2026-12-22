@@ -23,6 +23,9 @@ jobs:
           cp .env.example .env
           php artisan key:generate
 
+      # Ubuntu's PHP reads the system timezones, and the older names are in their own package
+      - run: sudo apt-get install -y tzdata-legacy
+
       - run: php artisan test
 
   build:
