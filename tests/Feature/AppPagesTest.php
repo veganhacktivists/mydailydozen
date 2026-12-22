@@ -94,6 +94,25 @@ class AppPagesTest extends TestCase
         $this->assertSame(0, $user->currentGroups()->count());
     }
 
+    public function test_select_all_copes_with_another_tab_turning_foods_on_meanwhile(): void
+    {
+        $user = $this->makeUser();
+        $user->markEmailAsVerified();
+        $waiting = collect([$this->makeGroup(), $this->makeGroup(), $this->makeGroup()]);
+
+        // The other tab turns on one more food after each query that reads the foods
+        DB::listen(function ($query) use ($user, $waiting) {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"groups"') && $waiting->isNotEmpty()) {
+                DB::table('use_tracker')->insert(['group_id' => $waiting->shift()->id, 'user_id' => $user->id]);
+            }
+        });
+
+        $this->actingAs($user)->put('/settings/all')->assertRedirect('/settings');
+
+        $this->assertLessThan(3, $waiting->count());
+        $this->assertDatabaseCount('use_tracker', 3);
+    }
+
     public function test_an_open_dashboard_cannot_tick_a_food_turned_off_elsewhere(): void
     {
         $user = $this->makeUser();

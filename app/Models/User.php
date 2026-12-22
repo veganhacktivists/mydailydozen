@@ -175,13 +175,10 @@ class User extends Authenticatable
 
     public function selectAllGroups(): void
     {
-        $this->currentGroups()->attach($this->notSelectedGroups()->pluck('id'));
-    }
-
-    public function notSelectedGroups()
-    {
-        return Group::all()
-            ->whereNotIn('id', $this->currentGroups()->pluck('id'));
+        // Skips the foods already on, including any another tab turns on meanwhile
+        DB::table('use_tracker')->insertOrIgnore(
+            Group::pluck('id')->map(fn ($id) => ['group_id' => $id, 'user_id' => $this->id])->all(),
+        );
     }
 
     /**
