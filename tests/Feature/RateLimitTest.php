@@ -20,6 +20,18 @@ class RateLimitTest extends TestCase
         $this->post('/login', ['email' => 'test@example.com', 'password' => 'wrong'])->assertTooManyRequests();
     }
 
+    public function test_an_email_sent_as_an_array_is_a_validation_error(): void
+    {
+        $this->withoutVite();
+
+        foreach (['/login', '/forgot-password'] as $page) {
+            $this->from($page)->post($page, ['email' => ['a'], 'password' => 'password'])
+                ->assertRedirect($page)
+                ->assertSessionHasErrors('email');
+            $this->get($page)->assertOk();
+        }
+    }
+
     public function test_sign_ups_are_throttled(): void
     {
         $signUp = fn (int $i) => ['name' => 'Bot', 'email' => "bot$i@example.com", 'password' => 'short', 'password_confirmation' => 'short'];
