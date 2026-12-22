@@ -57,6 +57,16 @@ class TimezoneTest extends TestCase
         $this->assertSame('America/Los_Angeles', $user->fresh()->timezone);
     }
 
+    public function test_an_older_timezone_name_is_remembered(): void
+    {
+        $this->withoutVite();
+        $user = $this->makeUser();
+
+        $this->actingAs($user)->withUnencryptedCookie('timezone', 'Asia/Calcutta')->get('/groups')->assertOk();
+
+        $this->assertSame('Asia/Calcutta', $user->fresh()->timezone);
+    }
+
     public function test_an_unknown_timezone_is_ignored(): void
     {
         $this->withoutVite();
