@@ -113,6 +113,31 @@ class AppPagesTest extends TestCase
         $this->assertDatabaseCount('use_tracker', 3);
     }
 
+    public function test_foods_and_their_details_stay_in_the_same_order(): void
+    {
+        // Postgres moves an edited row to the end when a query has no order. This makes SQLite shuffle too.
+        DB::statement('PRAGMA reverse_unordered_selects = ON');
+
+        $user = $this->makeUser();
+        $user->markEmailAsVerified();
+        $group = $this->makeGroup();
+        $ids = [$group->id, $this->makeGroup()->id, $this->makeGroup()->id];
+        $user->selectAllGroups();
+        foreach (['First', 'Second'] as $name) {
+            $group->detailTypes()->create(['name' => $name, 'video' => '', 'info' => $name]);
+            $group->servingSizes()->create(['size_metric' => $name, 'size_imperial' => $name]);
+        }
+
+        $this->actingAs($user);
+        foreach (['/groups', '/settings'] as $page) {
+            $this->assertSame($ids, $this->get($page)->assertOk()->viewData('groups')->pluck('id')->all(), $page);
+        }
+
+        $page = $this->get("/groups/{$group->id}")->assertOk();
+        $this->assertSame(['First', 'Second'], $page->viewData('detailTypes')->pluck('name')->all());
+        $this->assertSame(['First', 'Second'], $page->viewData('servingSizes')->pluck('size_metric')->all());
+    }
+
     public function test_an_open_dashboard_cannot_tick_a_food_turned_off_elsewhere(): void
     {
         $user = $this->makeUser();

@@ -10,7 +10,7 @@ class UserController extends Controller
     public function show()
     {
         $user = auth()->user();
-        $groups = Group::all();
+        $groups = Group::orderBy('id')->get();
 
         return view('settings')->with([
             'user' => $user,

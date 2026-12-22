@@ -74,11 +74,11 @@ class Group extends Model
 
     public function servingSizes()
     {
-        return $this->hasMany(ServingSize::class);
+        return $this->hasMany(ServingSize::class)->orderBy('id');
     }
 
     public function detailTypes(): HasMany
     {
-        return $this->hasMany(DetailType::class);
+        return $this->hasMany(DetailType::class)->orderBy('id');
     }
 }

@@ -25,6 +25,7 @@ class GroupController extends Controller
         $user = Auth::user();
         $ids = $user->currentGroups->pluck('id')->toArray();
         $groups = Group::whereIn('id', $ids)
+            ->orderBy('id')
             ->get();
 
         // Fetch today's checkmark counts in a single pivot query and hand them to
