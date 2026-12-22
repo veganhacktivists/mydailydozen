@@ -43,7 +43,7 @@ Route::post('/user/confirm-password', [ConfirmablePasswordController::class, 'st
     ->middleware(['auth:'.config('fortify.guard'), 'throttle:password-check'])
     ->name('password.confirm.store');
 
-Route::middleware(['auth:sanctum', 'verified'])->group(function () {
+Route::middleware(['auth', 'verified'])->group(function () {
     Route::resource('groups', GroupController::class)->only([
         'index',
         'show',

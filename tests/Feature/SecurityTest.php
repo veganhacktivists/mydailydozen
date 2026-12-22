@@ -7,8 +7,10 @@ use App\Livewire\UpdateProfileInformationForm;
 use App\Mail\ContactFormEmail;
 use App\Models\ContactTicket;
 use App\Notifications\EmailChanged;
+use Illuminate\Contracts\Auth\StatefulGuard;
 use Illuminate\Foundation\Testing\RefreshDatabase;
 use Illuminate\Http\UploadedFile;
+use Illuminate\Support\Facades\Auth;
 use Illuminate\Support\Facades\Notification;
 use Illuminate\Support\Facades\Storage;
 use Illuminate\Support\Facades\URL;
@@ -19,6 +21,13 @@ use Tests\TestCase;
 class SecurityTest extends TestCase
 {
     use RefreshDatabase;
+
+    protected function setUp(): void
+    {
+        parent::setUp();
+
+        $this->withoutVite();
+    }
 
     public function test_uploads_are_refused_before_anything_is_stored(): void
     {
@@ -67,6 +76,62 @@ class SecurityTest extends TestCase
             ->assertHasNoErrors();
 
         $this->assertSame('Ada', $user->fresh()->name);
+    }
+
+    public function test_changing_the_password_keeps_you_signed_in(): void
+    {
+        $user = $this->makeUser();
+        $this->signIn();
+        $this->get('/groups')->assertOk();
+
+        // Sent the way the browser sends it, as Livewire::test() leaves the session out
+        $this->newRequest();
+        $html = $this->get('/user/profile')->assertOk()->getContent();
+        preg_match_all('/wire:snapshot="([^"]+)"/', $html, $snapshots);
+        $form = collect($snapshots[1])->map(fn ($snapshot) => html_entity_decode($snapshot, ENT_QUOTES))
+            ->first(fn ($snapshot) => json_decode($snapshot)->memo->name === 'profile.update-password-form');
+
+        $this->newRequest();
+        $this->withHeader('X-Livewire', '1')->postJson(app('livewire')->getUpdateUri(), ['components' => [[
+            'snapshot' => $form,
+            'updates' => ['state.current_password' => 'password', 'state.password' => 'a-new-long-password', 'state.password_confirmation' => 'a-new-long-password'],
+            'calls' => [['path' => '', 'method' => 'updatePassword', 'params' => []]],
+        ]]])->assertOk();
+        $this->assertTrue(password_verify('a-new-long-password', $user->fresh()->password));
+
+        foreach (['/groups', '/settings', '/history', '/user/profile'] as $page) {
+            $this->newRequest();
+            $this->flushHeaders()->get($page)->assertOk();
+        }
+    }
+
+    public function test_a_password_change_elsewhere_sends_other_sessions_to_the_login_page(): void
+    {
+        foreach (['/groups', '/user/profile', '/'] as $i => $page) {
+            $user = $this->makeUser("ada$i@example.com");
+            $this->signIn($user->email);
+            $this->get($page);
+
+            $user->forceFill(['password' => bcrypt('a-new-long-password')])->save();
+
+            $this->newRequest();
+            $this->get($page)->assertRedirect('/login');
+            $this->assertGuest('web');
+        }
+    }
+
+    private function signIn(string $email = 'test@example.com'): void
+    {
+        $this->post('/login', ['email' => $email, 'password' => 'password'])->assertRedirect();
+        $this->newRequest();
+    }
+
+    // Tests share one app between requests, so forget who was signed in and which guard was last used
+    private function newRequest(): void
+    {
+        Auth::forgetGuards();
+        Auth::shouldUse('web');
+        $this->app->forgetInstance(StatefulGuard::class);
     }
 
     public function test_password_guesses_are_limited_once_signed_in(): void
