@@ -14,7 +14,7 @@ class RememberTimezone
         $user = $request->user();
         $timezone = $request->cookie('timezone');
 
-        if ($user && $timezone && $timezone !== $user->timezone && in_array($timezone, DateTimeZone::listIdentifiers(), true)) {
+        if ($user && $timezone && $timezone !== $user->timezone && in_array($timezone, DateTimeZone::listIdentifiers(DateTimeZone::ALL_WITH_BC), true)) {
             $user->forceFill(['timezone' => $timezone])->save();
         }
 
