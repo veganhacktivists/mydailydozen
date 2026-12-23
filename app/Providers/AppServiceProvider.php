@@ -5,6 +5,7 @@ namespace App\Providers;
 use App\Models\User;
 use App\Observers\UserObserver;
 use Illuminate\Mail\Markdown;
+use Illuminate\Session\Middleware\AuthenticateSession;
 use Illuminate\Support\Facades\URL;
 use Illuminate\Support\ServiceProvider;
 
@@ -28,6 +29,9 @@ class AppServiceProvider extends ServiceProvider
     public function boot()
     {
         User::observe(UserObserver::class);
+
+        // Sessions signed out by a password change go to the login page instead of a blank 401
+        AuthenticateSession::redirectUsing(fn () => route('login'));
 
         // Text people type, like contact messages, stays text in Markdown emails
         Markdown::withSecuredEncoding();

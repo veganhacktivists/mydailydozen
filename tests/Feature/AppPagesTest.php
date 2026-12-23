@@ -94,6 +94,50 @@ class AppPagesTest extends TestCase
         $this->assertSame(0, $user->currentGroups()->count());
     }
 
+    public function test_select_all_copes_with_another_tab_turning_foods_on_meanwhile(): void
+    {
+        $user = $this->makeUser();
+        $user->markEmailAsVerified();
+        $waiting = collect([$this->makeGroup(), $this->makeGroup(), $this->makeGroup()]);
+
+        // The other tab turns on one more food after each query that reads the foods
+        DB::listen(function ($query) use ($user, $waiting) {
+            if (str_starts_with($query->sql, 'select') && str_contains($query->sql, '"groups"') && $waiting->isNotEmpty()) {
+                DB::table('use_tracker')->insert(['group_id' => $waiting->shift()->id, 'user_id' => $user->id]);
+            }
+        });
+
+        $this->actingAs($user)->put('/settings/all')->assertRedirect('/settings');
+
+        $this->assertLessThan(3, $waiting->count());
+        $this->assertDatabaseCount('use_tracker', 3);
+    }
+
+    public function test_foods_and_their_details_stay_in_the_same_order(): void
+    {
+        // Postgres moves an edited row to the end when a query has no order. This makes SQLite shuffle too.
+        DB::statement('PRAGMA reverse_unordered_selects = ON');
+
+        $user = $this->makeUser();
+        $user->markEmailAsVerified();
+        $group = $this->makeGroup();
+        $ids = [$group->id, $this->makeGroup()->id, $this->makeGroup()->id];
+        $user->selectAllGroups();
+        foreach (['First', 'Second'] as $name) {
+            $group->detailTypes()->create(['name' => $name, 'video' => '', 'info' => $name]);
+            $group->servingSizes()->create(['size_metric' => $name, 'size_imperial' => $name]);
+        }
+
+        $this->actingAs($user);
+        foreach (['/groups', '/settings'] as $page) {
+            $this->assertSame($ids, $this->get($page)->assertOk()->viewData('groups')->pluck('id')->all(), $page);
+        }
+
+        $page = $this->get("/groups/{$group->id}")->assertOk();
+        $this->assertSame(['First', 'Second'], $page->viewData('detailTypes')->pluck('name')->all());
+        $this->assertSame(['First', 'Second'], $page->viewData('servingSizes')->pluck('size_metric')->all());
+    }
+
     public function test_an_open_dashboard_cannot_tick_a_food_turned_off_elsewhere(): void
     {
         $user = $this->makeUser();
